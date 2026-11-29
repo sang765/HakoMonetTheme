@@ -540,7 +540,10 @@
                     addOverlay();
                     return;
                 }
-                const accent = boostColorVibrance(dominantColor);
+                // Boost only on light reading pages, where an almost-white
+                // accent would make the whole theme look blank. Elsewhere keep
+                // the exact accent taken from the cover.
+                const accent = theme === 'light' ? boostColorVibrance(dominantColor) : dominantColor;
                 const palette = MonetAPI.generateMonetPalette(accent);
                 applyMonetColorScheme(palette, MonetAPI.isColorLight(accent), theme, pageType);
                 addOverlay();
@@ -573,7 +576,8 @@
                     return;
                 }
 
-                const accent = boostColorVibrance(dominantColor);
+                // Info pages keep the accent exactly as extracted from the cover.
+                const accent = dominantColor;
                 const monetPalette = MonetAPI.generateMonetPalette(accent);
                 const isLightColor = MonetAPI.isColorLight(accent);
 
