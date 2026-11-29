@@ -184,6 +184,13 @@
                                     <p>Đang: ${debugStatus}</p>
                                 </div>
                             </div>
+                            <div class="${MENU_ITEM_CLASS}" data-action="debug-log">
+                                <div class="hmt-menu-icon">🐞</div>
+                                <div class="hmt-menu-text">
+                                    <h4>Debug Log</h4>
+                                    <p>Xem log console, lọc level, tìm kiếm, copy</p>
+                                </div>
+                            </div>
                             <div class="${MENU_ITEM_CLASS}" data-action="discord">
                                 <div class="hmt-menu-icon">💬</div>
                                 <div class="hmt-menu-text">
@@ -378,6 +385,14 @@
             },
             'discord': joinDiscord,
             'debug-toggle': toggleDebugMode,
+            'debug-log': () => {
+                if (typeof window.HMTDebugLog !== 'undefined' &&
+                    typeof window.HMTDebugLog.open === 'function') {
+                    window.HMTDebugLog.open();
+                } else {
+                    showNotification('Lỗi', 'Module Debug Log chưa được tải. Vui lòng làm mới trang.', NOTIFICATION_TIMEOUT);
+                }
+            },
             'reload-resources': () => {
                 if (typeof window.updateAllResources === 'function') {
                     window.updateAllResources();

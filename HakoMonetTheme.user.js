@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Hako: Monet Theme
 // @namespace    https://github.com/sang765
-// @version      5.12.0
+// @version      5.13.0
 // @description  Material You theme for Hako/DocLN.
 // @description:vi Material You theme dành cho Hako/DocLN.
 // @icon         https://raw.githubusercontent.com/sang765/HakoMonetTheme/main/.github/assets/logo.png
@@ -16,6 +16,7 @@
 // @grant        GM_registerMenuCommand
 // @grant        GM_notification
 // @grant        GM_setValue
+// @grant        GM_setClipboard
 // @grant        GM_getValue
 // @grant        GM_deleteValue
 // @grant        GM_listValues
@@ -29,6 +30,7 @@
 // @homepageURL  https://github.com/sang765/HakoMonetTheme
 // @license      MIT
 // @discord      https://discord.gg/uvQ6A3CDPq
+// @resource     debugLogJS ./module/debug-log.js
 // @resource     mainJS ./main.js
 // @resource     monetAPIJS ./api/monet.js
 // @resource     updateCheckerJS ./api/update-checker.js
@@ -263,6 +265,13 @@
                 }
             }, 'm');
             GM_registerMenuCommand('📊 Thông tin script', showScriptInfo, 'i');
+            GM_registerMenuCommand('🐞 Debug Log', function() {
+                if (window.HMTDebugLog && typeof window.HMTDebugLog.open === 'function') {
+                    window.HMTDebugLog.open();
+                } else {
+                    showNotification('Lỗi', 'Module Debug Log chưa được tải. Vui lòng làm mới trang.', 4000);
+                }
+            }, 'l');
             GM_registerMenuCommand('🔄 Reload resources từ GitHub', reloadAllResources, 'r');
             GM_registerMenuCommand('🧹 Xoá resource override', clearResourceOverrides, 'x');
             GM_registerMenuCommand('🐛 Báo cáo lỗi', reportBug, 'b');
@@ -351,6 +360,8 @@ Báo cáo lỗi: ${GITHUB_REPO}/issues
     
     function loadAllResources() {
         const resources = [
+            // debug log console tap must be installed before other modules
+            'debugLogJS',
             // main
             'mainJS',
             // api và lib
