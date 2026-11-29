@@ -1182,6 +1182,18 @@
                     color: ${palette[100]} !important;
                 }
 
+                ${theme === 'light' ? `
+                /* Hako marks chapter text with Tailwind text-white utilities;
+                   inherited body color loses to those, so override directly. */
+                html body #chapter-content,
+                html body #chapter-content *,
+                html body .text-white,
+                html body .text-slate-100,
+                html body .text-slate-200 {
+                    color: ${textColor} !important;
+                }
+                ` : ''}
+
                 table.listext-table tr th {
                     background-color: ${palette[700]} !important;
                     color: ${palette[300]} !important;
