@@ -29,6 +29,43 @@
         }
     }
 
+    // Material Design 3 Expressive tokens derived from the active Monet color.
+    // CSS keeps static fallbacks so menus still look right if this helper is unavailable.
+    function applyExpressiveTokens(element, colorOverride) {
+        if (!element || !window.MonetAPI || !window.MonetAPI.generateMonetPalette) return;
+        try {
+            const base = colorOverride ||
+                (window.HMTConfig && window.HMTConfig.getDefaultColor ? window.HMTConfig.getDefaultColor() : '#6750A4');
+            const palette = window.MonetAPI.generateMonetPalette(base);
+            if (!palette) return;
+
+            const isDark = (window.ThemeDetector && window.ThemeDetector.isDark && window.ThemeDetector.isDark()) ||
+                document.documentElement.classList.contains('dark') ||
+                (document.body && document.body.classList.contains('dark'));
+
+            const set = (name, value) => {
+                if (value) element.style.setProperty(name, value);
+            };
+
+            set('--hmd-primary', isDark ? palette[200] : palette[600]);
+            set('--hmd-on-primary', isDark ? '#111827' : '#ffffff');
+            set('--hmd-primary-container', isDark ? palette[700] : palette[100]);
+            set('--hmd-on-primary-container', isDark ? palette[100] : palette[900]);
+            set('--hmd-secondary-container', isDark ? palette[800] : palette[200]);
+            set('--hmd-on-secondary-container', isDark ? palette[100] : palette[900]);
+            set('--hmd-surface', isDark ? palette[900] : palette[50]);
+            set('--hmd-on-surface', isDark ? palette[100] : palette[900]);
+            set('--hmd-surface-container', isDark ? palette[800] : palette[100]);
+            set('--hmd-surface-container-high', isDark ? palette[700] : palette[200]);
+            set('--hmd-outline', isDark ? palette[600] : palette[400]);
+            set('--hmd-outline-variant', isDark ? palette[700] : palette[300]);
+        } catch (error) {
+            debugLog('Không thể áp dụng design tokens:', error);
+        }
+    }
+
+    window.HMTDesignTokens = { apply: applyExpressiveTokens };
+
     /**
      * Opens the main menu dialog with optimized performance and error handling
       */
@@ -177,6 +214,8 @@
                 </div>
             </div>
         `;
+
+        applyExpressiveTokens(dialog);
 
         return dialog;
     }

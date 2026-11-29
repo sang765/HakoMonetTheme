@@ -1082,6 +1082,10 @@ ${!isInfoPage() ? `
             </div>
         `;
 
+        if (window.HMTDesignTokens && typeof window.HMTDesignTokens.apply === 'function') {
+            window.HMTDesignTokens.apply(dialog, currentColor);
+        }
+
         // CSS đã được load từ external file, không cần GM_addStyle nữa
 
         // Find the first html element within the first 5 lines of the document
@@ -1174,6 +1178,10 @@ ${!isInfoPage() ? `
         // Hàm áp dụng màu preview (chưa lưu vào storage)
         function applyPreviewColor(color) {
             debugLog('Áp dụng màu preview:', color);
+
+            if (window.HMTDesignTokens && typeof window.HMTDesignTokens.apply === 'function') {
+                window.HMTDesignTokens.apply(dialog, color);
+            }
 
             // Sử dụng requestAnimationFrame để tránh blocking
             requestAnimationFrame(() => {

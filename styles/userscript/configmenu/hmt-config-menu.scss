@@ -808,4 +808,277 @@ body.dark .hmt-config-reset:hover {
     color: #333;
 }
 
+/* ===== Material Design 3 Expressive override =====
+   Tokens are overwritten inline by window.HMTDesignTokens.apply() */
+
+.hmt-config-overlay {
+    --hmd-primary: #6750a4;
+    --hmd-on-primary: #ffffff;
+    --hmd-primary-container: #eaddff;
+    --hmd-on-primary-container: #21005d;
+    --hmd-secondary-container: #e8e0f9;
+    --hmd-on-secondary-container: #1d192b;
+    --hmd-surface: #fffbfe;
+    --hmd-on-surface: #1d1b20;
+    --hmd-surface-container: #f3edf7;
+    --hmd-surface-container-high: #ece6f0;
+    --hmd-outline: #cac4d0;
+    --hmd-outline-variant: #ddd6e1;
+    --hmd-easing: cubic-bezier(0.2, 0, 0, 1);
+
+    background: color-mix(in srgb, var(--hmd-on-surface) 46%, transparent);
+    backdrop-filter: blur(10px);
+    -webkit-backdrop-filter: blur(10px);
+    font-family: 'Roboto Flex', 'Google Sans', system-ui, -apple-system, 'Segoe UI', sans-serif;
+}
+
+.hmt-config-overlay .hmt-config-content {
+    background: var(--hmd-surface);
+    color: var(--hmd-on-surface);
+    border-radius: 32px 32px 28px 28px;
+    box-shadow:
+        0 2px 6px color-mix(in srgb, var(--hmd-on-surface) 14%, transparent),
+        0 18px 48px color-mix(in srgb, var(--hmd-on-surface) 24%, transparent);
+    width: min(94vw, 720px);
+    max-height: 92dvh;
+    animation: hmtConfigExpressiveIn 420ms var(--hmd-easing) both;
+    scrollbar-width: thin;
+}
+
+.hmt-config-overlay .hmt-config-header {
+    padding: 28px 30px 24px;
+    background: var(--hmd-primary-container);
+    color: var(--hmd-on-primary-container);
+    border-radius: 32px 32px 0 0;
+}
+
+.hmt-config-overlay .hmt-title-section h3 {
+    font-size: 24px;
+    font-weight: 750;
+    letter-spacing: -0.025em;
+}
+
+.hmt-config-overlay .hmt-subtitle {
+    font-size: 13px;
+    font-weight: 550;
+    opacity: 0.72;
+}
+
+.hmt-config-overlay .hmt-logo {
+    width: 54px;
+    height: 54px;
+    border-radius: 20px 20px 6px 20px;
+    background: var(--hmd-surface);
+}
+
+.hmt-config-overlay .hmt-config-back,
+.hmt-config-overlay .hmt-config-close {
+    border: none;
+    border-radius: 999px;
+    background: color-mix(in srgb, var(--hmd-on-primary-container) 10%, transparent);
+    color: inherit;
+    font-family: inherit;
+    font-weight: 650;
+    transition: background-color 220ms var(--hmd-easing), transform 220ms var(--hmd-easing);
+}
+
+.hmt-config-overlay .hmt-config-back:hover,
+.hmt-config-overlay .hmt-config-close:hover {
+    background: color-mix(in srgb, var(--hmd-on-primary-container) 18%, transparent);
+}
+
+.hmt-config-overlay .hmt-config-back:active,
+.hmt-config-overlay .hmt-config-close:active {
+    transform: scale(0.94);
+}
+
+.hmt-config-overlay .hmt-config-body {
+    padding: 20px 24px 26px;
+    background: var(--hmd-surface);
+}
+
+.hmt-config-overlay .hmt-config-section {
+    background: var(--hmd-surface-container);
+    border: none;
+    border-radius: 28px 28px 10px 28px;
+    padding: 20px 22px;
+    margin-bottom: 14px;
+    box-shadow: 0 1px 2px color-mix(in srgb, var(--hmd-on-surface) 8%, transparent);
+}
+
+.hmt-config-overlay .hmt-config-section h4 {
+    margin: 0 0 6px;
+    color: var(--hmd-on-surface);
+    font-size: 18px;
+    font-weight: 700;
+    letter-spacing: -0.015em;
+}
+
+.hmt-config-overlay .hmt-config-section p,
+.hmt-config-overlay .hmt-color-help {
+    color: var(--hmd-on-surface);
+    opacity: 0.72;
+    font-size: 13px;
+    line-height: 1.5;
+}
+
+.hmt-config-overlay .hmt-custom-color-picker,
+.hmt-config-overlay .hmt-color-text,
+.hmt-config-overlay .hmt-proxy-select,
+.hmt-config-overlay .hmt-color-mode-select,
+.hmt-config-overlay .hmt-info-page-color-mode-select,
+.hmt-config-overlay .hmt-profile-color-mode-select {
+    background: var(--hmd-surface-container-high);
+    border: 1px solid var(--hmd-outline);
+    border-radius: 16px;
+    color: var(--hmd-on-surface);
+    font-family: inherit;
+    transition: border-color 220ms var(--hmd-easing), background-color 220ms var(--hmd-easing);
+}
+
+.hmt-config-overlay .hmt-color-text:focus,
+.hmt-config-overlay select:focus {
+    border-color: var(--hmd-primary);
+    outline: none;
+}
+
+.hmt-config-overlay .hmt-color-preview {
+    border-radius: 12px 12px 4px 12px;
+    border: 2px solid var(--hmd-outline-variant);
+}
+
+.hmt-config-overlay .hmt-color-slider {
+    border-radius: 999px;
+    background: var(--hmd-surface-container-high);
+}
+
+.hmt-config-overlay .hmt-color-slider::-webkit-slider-thumb {
+    background: var(--hmd-primary);
+    border: 3px solid var(--hmd-surface);
+    box-shadow: 0 1px 4px color-mix(in srgb, var(--hmd-on-surface) 30%, transparent);
+}
+
+.hmt-config-overlay .hmt-slider-btn,
+.hmt-config-overlay .hmt-screen-color-picker-btn {
+    border: none;
+    border-radius: 999px;
+    background: var(--hmd-secondary-container);
+    color: var(--hmd-on-secondary-container);
+    font-family: inherit;
+    font-weight: 700;
+    transition: transform 220ms var(--hmd-easing), background-color 220ms var(--hmd-easing);
+}
+
+.hmt-config-overlay .hmt-slider-btn:hover,
+.hmt-config-overlay .hmt-screen-color-picker-btn:hover {
+    transform: scale(1.06);
+}
+
+.hmt-config-overlay .hmt-toggle-switch {
+    background: var(--hmd-outline);
+    border-radius: 999px;
+}
+
+.hmt-config-overlay .hmt-toggle-switch::after {
+    background: var(--hmd-surface);
+ border-radius: 50%;
+}
+
+.hmt-config-overlay .hmt-toggle-label input[type="checkbox"]:checked + .hmt-toggle-switch {
+    background: var(--hmd-primary);
+}
+
+.hmt-config-overlay .hmt-config-preview {
+    background: var(--hmd-secondary-container);
+    color: var(--hmd-on-secondary-container);
+    border-radius: 28px 28px 10px 28px;
+    padding: 18px 22px;
+}
+
+.hmt-config-overlay .hmt-config-preview h4 {
+    font-size: 18px;
+    font-weight: 700;
+}
+
+.hmt-config-overlay .hmt-preview-box {
+    border-radius: 24px 24px 8px 24px;
+    color: #fff;
+    font-weight: 700;
+}
+
+.hmt-config-overlay .hmt-config-footer {
+    padding: 18px 24px 24px;
+    background: var(--hmd-surface-container);
+    border-radius: 0 0 28px 28px;
+}
+
+.hmt-config-overlay .hmt-config-save,
+.hmt-config-overlay .hmt-config-reset,
+.hmt-config-overlay .hmt-color-picker-btn {
+    border: none;
+    border-radius: 999px;
+    font-family: inherit;
+    font-weight: 700;
+    letter-spacing: 0.01em;
+    transition: transform 260ms var(--hmd-easing), filter 260ms var(--hmd-easing);
+}
+
+.hmt-config-overlay .hmt-config-save {
+    background: var(--hmd-primary);
+    color: var(--hmd-on-primary);
+    padding: 12px 28px;
+}
+
+.hmt-config-overlay .hmt-config-reset {
+    background: var(--hmd-secondary-container);
+    color: var(--hmd-on-secondary-container);
+    padding: 12px 22px;
+}
+
+.hmt-config-overlay .hmt-config-save:hover,
+.hmt-config-overlay .hmt-config-reset:hover {
+    filter: brightness(1.06);
+    transform: translateY(-2px);
+}
+
+.hmt-config-overlay .hmt-config-save:active,
+.hmt-config-overlay .hmt-config-reset:active {
+    transform: scale(0.96);
+}
+
+@keyframes hmtConfigExpressiveIn {
+    from {
+        opacity: 0;
+        transform: translateY(24px) scale(0.96);
+    }
+    to {
+        opacity: 1;
+        transform: translateY(0) scale(1);
+    }
+}
+
+@media (max-width: 560px) {
+    .hmt-config-overlay .hmt-config-header {
+        padding: 24px 20px 20px;
+    }
+
+    .hmt-config-overlay .hmt-title-section h3 {
+        font-size: 21px;
+    }
+
+    .hmt-config-overlay .hmt-config-section {
+        padding: 18px;
+        border-radius: 24px 24px 8px 24px;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .hmt-config-overlay .hmt-config-content,
+    .hmt-config-overlay .hmt-config-save,
+    .hmt-config-overlay .hmt-config-reset {
+        animation: none;
+        transition: none;
+    }
+}
+
 /*# sourceMappingURL=https://sang765.github.io/HakoMonetTheme/styles/userscript/configmenu/hmt-config-menu.css.map */
