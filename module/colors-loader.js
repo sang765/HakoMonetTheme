@@ -409,17 +409,34 @@
 
     function getReadingPageCoverUrl() {
         const localCover = extractCoverUrl(findCoverElement(document));
-        if (localCover) return Promise.resolve(resolveCoverUrl(localCover));
+        if (localCover) {
+            debugLog('Dùng ảnh bìa có sẵn trên trang:', localCover);
+            return Promise.resolve(resolveCoverUrl(localCover));
+        }
 
-        return waitForPageImage().then(pageImageUrl => {
-            if (pageImageUrl) {
-                debugLog('Dùng ảnh lớn nhất trên trang làm thumbnail:', pageImageUrl);
+        const match = window.location.pathname.match(/\/truyen\/([^/]+)/);
+        if (!match) {
+            return waitForPageImage().then(pageImageUrl => {
+                if (!pageImageUrl) throw new Error('Không tìm thấy story ID trong URL và cũng không có ảnh trên trang');
                 return pageImageUrl;
-            }
-            const match = window.location.pathname.match(/\/truyen\/([^/]+)/);
-            if (!match) throw new Error('Không tìm thấy story ID trong URL');
-            return fetchInfoPageCover(match[1]);
-        });
+            });
+        }
+
+        // The chapter itself has no cover — the story info page does. Try that
+        // first, and only then fall back to the largest image on this chapter.
+        return fetchInfoPageCover(match[1])
+            .then(infoUrl => {
+                debugLog('Dùng ảnh bìa từ trang thông tin truyện:', infoUrl);
+                return infoUrl;
+            })
+            .catch(infoError => {
+                debugLog('Không lấy được bìa từ trang truyện, thử ảnh trên chương:', infoError);
+                return waitForPageImage().then(pageImageUrl => {
+                    if (!pageImageUrl) throw infoError;
+                    debugLog('Dùng ảnh lớn nhất trên chương làm thumbnail:', pageImageUrl);
+                    return pageImageUrl;
+                });
+            });
     }
 
     function isNearWhite(color) {
