@@ -562,8 +562,12 @@
             }
             ` : ''}
 
+            /* Site alternating rows use bg-gray-100. palette[100] is a LIGHT tone
+               in dark mode, which left white text on light strips ("flashy").
+               Keep these surfaces on the same side as the rest of the theme. */
             .bg-gray-100 {
-                background-color: ${palette[100]} !important;
+                background-color: ${theme === 'light' ? palette[900] : palette[800]} !important;
+                color: ${textColor} !important;
             }
 
             #footer {
@@ -579,6 +583,8 @@
             }
 
             .noti-item {
+                background-color: ${theme === 'light' ? palette[900] : palette[800]} !important;
+                color: ${textColor} !important;
                 border-color: ${palette[700]} !important;
             }
 
