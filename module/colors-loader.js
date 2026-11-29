@@ -306,6 +306,14 @@
             }
         });
 
+        if (!best) {
+            const coverLike = images.find(img => {
+                const src = img.src || img.getAttribute('data-src') || '';
+                return src && /cover|thumbnail|minh-hoa|uploads/i.test(src);
+            });
+            if (coverLike) best = coverLike;
+        }
+
         if (DEBUG && images.length) {
             debugLog('Ảnh trên trang đọc:', images.slice(0, 8).map(img => ({
                 src: img.src || img.getAttribute('data-src'),
@@ -316,21 +324,31 @@
         return best;
     }
 
-    function getReadingPageCoverUrl() {
-        const localCover = extractCoverUrl(findCoverElement(document));
-        if (localCover) return Promise.resolve(resolveCoverUrl(localCover));
+    // Chapter images are often lazy-loaded, so their natural size is still 0
+    // when the script initialises. Poll briefly before giving up and fetching
+    // the info page instead.
+    function waitForPageImage(timeout = 3000) {
+        return new Promise(resolve => {
+            const started = Date.now();
+            const check = () => {
+                const image = findLargestPageImage();
+                const url = image && (image.src || image.getAttribute('data-src'));
+                if (url) {
+                    resolve(resolveCoverUrl(url));
+                    return;
+                }
+                if (Date.now() - started >= timeout) {
+                    resolve(null);
+                    return;
+                }
+                setTimeout(check, 250);
+            };
+            check();
+        });
+    }
 
-        const pageImage = findLargestPageImage();
-        const pageImageUrl = pageImage && (pageImage.src || pageImage.getAttribute('data-src'));
-        if (pageImageUrl) {
-            debugLog('Dùng ảnh lớn nhất trên trang làm thumbnail:', pageImageUrl);
-            return Promise.resolve(resolveCoverUrl(pageImageUrl));
-        }
-
-        const match = window.location.pathname.match(/\/truyen\/([^/]+)/);
-        if (!match) return Promise.reject('Không tìm thấy story ID trong URL');
-
-        const infoUrl = window.location.origin + '/truyen/' + match[1];
+    function fetchInfoPageCover(storyId) {
+        const infoUrl = window.location.origin + '/truyen/' + storyId;
         debugLog('Đang lấy ảnh bìa từ trang truyện:', infoUrl);
 
         return new Promise((resolve, reject) => {
@@ -345,7 +363,8 @@
                     }
                     try {
                         const doc = new DOMParser().parseFromString(response.responseText, 'text/html');
-                        const chapterLink = doc.querySelector('a[href*="/chuong"]');
+                        const chapterLink = Array.prototype.slice.call(doc.querySelectorAll('a[href]'))
+                            .find(link => /\/(chuong|c\d+-[^/]+)/i.test(link.getAttribute('href') || ''));
                         if (DEBUG && chapterLink) {
                             debugLog('Chương đầu tiên tìm được:', chapterLink.getAttribute('href'));
                             const chapterUrl = resolveCoverUrl(chapterLink.getAttribute('href'));
@@ -385,6 +404,21 @@
                     reject('Timeout khi lấy trang truyện');
                 }
             });
+        });
+    }
+
+    function getReadingPageCoverUrl() {
+        const localCover = extractCoverUrl(findCoverElement(document));
+        if (localCover) return Promise.resolve(resolveCoverUrl(localCover));
+
+        return waitForPageImage().then(pageImageUrl => {
+            if (pageImageUrl) {
+                debugLog('Dùng ảnh lớn nhất trên trang làm thumbnail:', pageImageUrl);
+                return pageImageUrl;
+            }
+            const match = window.location.pathname.match(/\/truyen\/([^/]+)/);
+            if (!match) throw new Error('Không tìm thấy story ID trong URL');
+            return fetchInfoPageCover(match[1]);
         });
     }
 
