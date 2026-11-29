@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Hako: Monet Theme
 // @namespace    https://github.com/sang765
-// @version      5.7.4
+// @version      5.8.0
 // @description  Material You theme for Hako/DocLN.
 // @description:vi Material You theme dành cho Hako/DocLN.
 // @icon         https://raw.githubusercontent.com/sang765/HakoMonetTheme/main/.github/assets/logo.png
@@ -75,6 +75,8 @@
     const SCRIPT_NAME = 'Hako: Monet Theme';
     const GITHUB_REPO = 'https://github.com/sang765/HakoMonetTheme';
     const RAW_GITHUB_URL = 'https://raw.githubusercontent.com/sang765/HakoMonetTheme/main';
+    const RESOURCE_OVERRIDE_PREFIX = 'hmt_resource_';
+    const RESOURCE_OVERRIDE_VERSION_KEY = 'hmt_resource_override_version';
 
     let isCheckingForUpdate = false;
 
@@ -166,6 +168,90 @@
     // Expose Logger globally for modules
     window.Logger = Logger;
     
+    // Extension managers cache @resource separately from the script itself.
+    // Fetching fresh copies into GM storage lets a menu command refresh every
+    // module without reinstalling the userscript.
+    function getResourceEntries() {
+        const meta = GM_info.scriptMetaStr || '';
+        const entries = [];
+        const pattern = /^\/\/\s*@resource\s+(\S+)\s+(\S+)/gm;
+        let match;
+        while ((match = pattern.exec(meta)) !== null) {
+            entries.push({ name: match[1], url: match[2] });
+        }
+        return entries;
+    }
+
+    function resolveResourceUrl(url) {
+        if (/^https?:\/\//i.test(url)) return url;
+        if (url.indexOf('./') === 0) {
+            return RAW_GITHUB_URL + '/' + url.slice(2);
+        }
+        return RAW_GITHUB_URL + '/' + url.replace(/^\/+/, '');
+    }
+
+    function reloadAllResources() {
+        const entries = getResourceEntries();
+        if (!entries.length) {
+            showNotification('Reload resources', 'Không đọc được danh sách @resource từ script.', 5000);
+            return;
+        }
+
+        if (!confirm(`Tải lại ${entries.length} resource từ GitHub và tải lại trang?`)) return;
+
+        showNotification('Reload resources', `Đang tải ${entries.length} resource từ GitHub...`, 4000);
+        const version = getCurrentVersion();
+        const stamp = Date.now();
+        let done = 0;
+        let failed = 0;
+
+        entries.forEach(entry => {
+            const finish = () => {
+                done++;
+                if (done !== entries.length) return;
+
+                GM_setValue(RESOURCE_OVERRIDE_VERSION_KEY, version);
+                const message = `Xong ${done - failed}/${done} resource.${failed ? ` ${failed} lỗi.` : ''} Đang tải lại trang...`;
+                showNotification('Reload resources', message, 5000);
+                debugLog('Resource reload finished:', done - failed, 'ok,', failed, 'failed');
+                setTimeout(() => window.location.reload(), 1500);
+            };
+
+            GM_xmlhttpRequest({
+                method: 'GET',
+                url: resolveResourceUrl(entry.url) + (resolveResourceUrl(entry.url).includes('?') ? '&' : '?') + 'hmt=' + stamp,
+                timeout: 20000,
+                onload: function(response) {
+                    if (response.status === 200 && response.responseText) {
+                        GM_setValue(RESOURCE_OVERRIDE_PREFIX + entry.name, response.responseText);
+                        debugLog(`Đã tải resource ${entry.name}: ${response.responseText.length} ký tự`);
+                    } else {
+                        failed++;
+                        debugLog(`Lỗi tải resource ${entry.name}: status ${response.status}`);
+                    }
+                    finish();
+                },
+                onerror: function() {
+                    failed++;
+                    debugLog(`Lỗi mạng khi tải resource ${entry.name}`);
+                    finish();
+                },
+                ontimeout: function() {
+                    failed++;
+                    debugLog(`Timeout khi tải resource ${entry.name}`);
+                    finish();
+                }
+            });
+        });
+    }
+
+    function clearResourceOverrides() {
+        const entries = getResourceEntries();
+        entries.forEach(entry => GM_deleteValue(RESOURCE_OVERRIDE_PREFIX + entry.name));
+        GM_deleteValue(RESOURCE_OVERRIDE_VERSION_KEY);
+        showNotification('Reload resources', 'Đã xoá resource đã tải lại. Reload trang để dùng bản gốc.', 5000);
+    }
+
     function registerMenuCommands() {
         if (typeof GM_registerMenuCommand === 'function') {
             GM_registerMenuCommand('📋 Menu chính', function() {
@@ -177,6 +263,8 @@
                 }
             }, 'm');
             GM_registerMenuCommand('📊 Thông tin script', showScriptInfo, 'i');
+            GM_registerMenuCommand('🔄 Reload resources từ GitHub', reloadAllResources, 'r');
+            GM_registerMenuCommand('🧹 Xoá resource override', clearResourceOverrides, 'x');
             GM_registerMenuCommand('🐛 Báo cáo lỗi', reportBug, 'b');
             GM_registerMenuCommand('💡 Đề xuất tính năng', suggestFeature, 'f');
 
@@ -288,8 +376,15 @@ Báo cáo lỗi: ${GITHUB_REPO}/issues
         resources.forEach(resourceName => {
             try {
                 debugLog(`Attempting to load resource: ${resourceName}`);
-                const resourceContent = GM_getResourceText(resourceName);
-                debugLog(`GM_getResourceText for ${resourceName} returned: ${resourceContent ? 'content (length: ' + resourceContent.length + ')' : 'null/undefined'}`);
+                let resourceContent = null;
+                if (GM_getValue(RESOURCE_OVERRIDE_VERSION_KEY, null) === getCurrentVersion()) {
+                    resourceContent = GM_getValue(RESOURCE_OVERRIDE_PREFIX + resourceName, null);
+                    if (resourceContent) debugLog(`Dùng resource đã reload cho ${resourceName}`);
+                }
+                if (!resourceContent) {
+                    resourceContent = GM_getResourceText(resourceName);
+                }
+                debugLog(`Resource ${resourceName}: ${resourceContent ? 'content (length: ' + resourceContent.length + ')' : 'null/undefined'}`);
                 if (resourceContent) {
                     eval(resourceContent);
                     loadedCount++;
