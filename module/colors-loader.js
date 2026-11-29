@@ -171,9 +171,16 @@
         const extractFromAvatar = window.HMTConfig && window.HMTConfig.getExtractColorFromAvatar ?
             window.HMTConfig.getExtractColorFromAvatar() : false;
 
-        if (reading && colorMode === 'thumbnail' && !extractFromAvatar) {
-            debugLog('Reading page thumbnail mode enabled');
-            applyReadingPageThumbnailColor(theme, 'general');
+        // Reading pages follow "Trang đọc" only. Avatar extraction is for the
+        // general UI and must not override the reading-page thumbnail mode.
+        if (reading) {
+            if (colorMode === 'thumbnail') {
+                debugLog('Reading page thumbnail mode enabled');
+                applyReadingPageThumbnailColor(theme, 'general');
+            } else {
+                debugLog('Using config colors for reading page');
+                applyConfigColorScheme(theme, 'general');
+            }
             return;
         }
 
