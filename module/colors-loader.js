@@ -761,6 +761,30 @@
                 --monet-elevated-dark: ${palette[100]};
             }
 
+            ${theme === 'light' ? `
+            /* Site uses Tailwind text-white utilities all over chapter headers,
+               comment lists and the footer. Override them directly. */
+            html body .title-item,
+            html body .title-item *,
+            html body .sect-header,
+            html body .comment-count,
+            html body .sect-count,
+            html body .timeago,
+            html body .ln-comment-item,
+            html body .ln-comment-content,
+            html body .ln-comment-form,
+            html body .ln-comment-form *,
+            html body .comment_toolkit,
+            html body .comment_toolkit *,
+            html body .text-white,
+            html body .text-gray-200,
+            html body .text-slate-100,
+            html body .text-slate-200,
+            html body .right {
+                color: ${textColor} !important;
+            }
+            ` : ''}
+
             /* Faster transitions for interactive elements */
             a, button, .navbar-menu, .nav-submenu, .noti-sidebar, .account-sidebar {
                 transition: background-color 0.2s ease, border-color 0.2s ease, color 0.2s ease, box-shadow 0.2s ease !important;
