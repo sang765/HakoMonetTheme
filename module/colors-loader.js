@@ -33,6 +33,25 @@
         return 'general';
     }
 
+    // Hako's reading toolbar is not always ".rd-basic_icon.row" (mobile/newer
+    // layouts differ). Fall back to the /truyen/<id> URL when the info-page
+    // marker is absent.
+    function isReadingPage() {
+        if (document.querySelector('.rd-basic_icon, .rd_sd-button_item, .set-input.clear.justify-center')) {
+            return true;
+        }
+        const path = window.location.pathname || '';
+        if (!/\/truyen\/[^/]+/i.test(path)) return false;
+        return !document.querySelector('div.col-4.col-md.feature-item.width-auto-xl');
+    }
+
+    function findCoverElement(root) {
+        const scope = root || document;
+        return scope.querySelector('.series-cover .img-in-ratio') ||
+            scope.querySelector('.series-cover img') ||
+            scope.querySelector('meta[property="og:image"]');
+    }
+
     // Theme detection — reuse the single source of truth when available.
     // The fallback mirrors theme-detector.js: explicit "light" always wins.
     function detectTheme() {
@@ -83,7 +102,7 @@
 
     // Check if reading page and disable colors setting
     function shouldDisableColorsOnReadingPage() {
-        return document.querySelector('.rd-basic_icon.row') &&
+        return isReadingPage() &&
                window.HMTConfig &&
                window.HMTConfig.getDisableColorsOnReadingPage &&
                window.HMTConfig.getDisableColorsOnReadingPage();
@@ -148,11 +167,11 @@
         // look the cover up on the story's info page instead.
         const colorMode = window.HMTConfig && window.HMTConfig.getColorMode ?
             window.HMTConfig.getColorMode() : 'default';
-        const isReadingPage = !!document.querySelector('.rd-basic_icon.row');
+        const reading = isReadingPage();
         const extractFromAvatar = window.HMTConfig && window.HMTConfig.getExtractColorFromAvatar ?
             window.HMTConfig.getExtractColorFromAvatar() : false;
 
-        if (isReadingPage && colorMode === 'thumbnail' && !extractFromAvatar) {
+        if (reading && colorMode === 'thumbnail' && !extractFromAvatar) {
             debugLog('Reading page thumbnail mode enabled');
             applyReadingPageThumbnailColor(theme, 'general');
             return;
@@ -253,6 +272,9 @@
 
     function extractCoverUrl(element) {
         if (!element) return null;
+        if (element.tagName && element.tagName.toLowerCase() === 'meta') {
+            return element.getAttribute('content');
+        }
         if (element.tagName && element.tagName.toLowerCase() === 'img') {
             return element.src || element.getAttribute('data-src') || element.getAttribute('data-original');
         }
@@ -267,7 +289,7 @@
     // Reading pages render chapters, not .series-cover. Fetch the info page and
     // read its cover image instead (same approach the legacy color modules used).
     function getReadingPageCoverUrl() {
-        const localCover = extractCoverUrl(document.querySelector('.series-cover .img-in-ratio'));
+        const localCover = extractCoverUrl(findCoverElement(document));
         if (localCover) return Promise.resolve(resolveCoverUrl(localCover));
 
         const match = window.location.pathname.match(/\/truyen\/([^/]+)/);
@@ -288,8 +310,7 @@
                     }
                     try {
                         const doc = new DOMParser().parseFromString(response.responseText, 'text/html');
-                        const cover = doc.querySelector('.series-cover .img-in-ratio') ||
-                            doc.querySelector('.series-cover img');
+                        const cover = findCoverElement(doc);
                         const url = extractCoverUrl(cover);
                         if (url) resolve(resolveCoverUrl(url));
                         else reject('Không tìm thấy URL ảnh bìa trên trang truyện');
@@ -314,11 +335,28 @@
         return (rgb.r * 299 + rgb.g * 587 + rgb.b * 114) / 1000 > 245;
     }
 
+    // Some proxies return a blank/error image that still "loads" successfully.
+    // Treat the analyzer's fallback tones as failures and retry the direct URL.
+    function analyzeCoverColorWithFallback(coverUrl) {
+        const proxied = getProxyUrl(coverUrl);
+        return analyzeImageColorTraditionalAccent(proxied)
+            .then(color => {
+                const suspicious = !isValidColor(color) || isNearWhite(color) ||
+                    String(color).toLowerCase() === '#063c30';
+                if (!suspicious || proxied === coverUrl) {
+                    if (suspicious) throw new Error('Màu thumbnail không đáng tin');
+                    return color;
+                }
+                debugLog('Proxy trả màu rỗng, thử URL gốc:', coverUrl);
+                return analyzeImageColorTraditionalAccent(coverUrl);
+            });
+    }
+
     function applyReadingPageThumbnailColor(theme, pageType) {
         getReadingPageCoverUrl()
             .then(coverUrl => {
                 debugLog('Reading page cover URL:', coverUrl);
-                return analyzeImageColorTraditionalAccent(getProxyUrl(coverUrl));
+                return analyzeCoverColorWithFallback(coverUrl);
             })
             .then(dominantColor => {
                 debugLog('Reading page dominant color:', dominantColor);
@@ -341,30 +379,16 @@
 
     // Apply thumbnail-based colors (for info pages)
     function applyThumbnailColorScheme(theme, pageType) {
-        const coverElement = document.querySelector('.series-cover .img-in-ratio');
-        if (!coverElement) {
-            debugLog('No cover element found, falling back to config colors');
-            applyConfigColorScheme(theme, pageType);
-            return;
-        }
-
-        let coverUrl;
-        if (coverElement.tagName.toLowerCase() === 'img') {
-            coverUrl = coverElement.src;
-        } else {
-            const coverStyle = coverElement.style.backgroundImage;
-            coverUrl = coverStyle.replace(/url\(['"]?(.*?)['"]?\)/i, '$1');
-        }
-
+        const coverUrl = resolveCoverUrl(extractCoverUrl(findCoverElement(document)));
         if (!coverUrl) {
-            debugLog('No cover URL found, falling back to config colors');
+            debugLog('No cover element/URL found, falling back to config colors');
             applyConfigColorScheme(theme, pageType);
             return;
         }
 
         debugLog('Analyzing thumbnail color from:', coverUrl);
 
-        analyzeImageColorTraditionalAccent(coverUrl)
+        analyzeCoverColorWithFallback(coverUrl)
             .then(dominantColor => {
                 debugLog('Thumbnail dominant color:', dominantColor);
 
@@ -380,7 +404,7 @@
                 applyMonetColorScheme(monetPalette, isLightColor, theme, pageType);
 
                 // Add overlay for reading pages
-                if (document.querySelector('.rd-basic_icon.row')) {
+                if (isReadingPage()) {
                     addOverlay();
                 }
             })
@@ -541,7 +565,7 @@
         debugLog(`Applied Monet theme with color: ${palette[500]} for ${pageType} page (${theme})`);
 
         // Add overlay for reading pages
-        if (document.querySelector('.rd-basic_icon.row')) {
+        if (isReadingPage()) {
             addOverlay();
         }
     }
@@ -1102,7 +1126,7 @@
             debugLog('Received disable colors change event:', event.detail);
             const isDisabled = event.detail.disabled;
 
-            if (document.querySelector('.rd-basic_icon.row')) {
+            if (isReadingPage()) {
                 if (isDisabled) {
                     // Remove overlay
                     const targetElement = document.querySelector('.set-input.clear.justify-center');
@@ -1128,13 +1152,13 @@
             debugLog('Received mode change event:', event.detail);
             const currentTheme = detectTheme();
 
-            if (document.querySelector('.rd-basic_icon.row') && shouldDisableColorsOnReadingPage()) {
+            if (isReadingPage() && shouldDisableColorsOnReadingPage()) {
                 return;
             }
 
             const newMode = event.detail.mode;
             if (newMode === 'thumbnail') {
-                if (document.querySelector('.rd-basic_icon.row')) {
+                if (isReadingPage()) {
                     applyReadingPageThumbnailColor(currentTheme, 'general');
                 } else {
                     applyThumbnailColorScheme(currentTheme, 'general');
