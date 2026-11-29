@@ -144,9 +144,19 @@
             return;
         }
 
-        // Determine color source based on settings
+        // Reading pages have no .series-cover element, so "Thumbnail" needs to
+        // look the cover up on the story's info page instead.
+        const colorMode = window.HMTConfig && window.HMTConfig.getColorMode ?
+            window.HMTConfig.getColorMode() : 'default';
+        const isReadingPage = !!document.querySelector('.rd-basic_icon.row');
         const extractFromAvatar = window.HMTConfig && window.HMTConfig.getExtractColorFromAvatar ?
             window.HMTConfig.getExtractColorFromAvatar() : false;
+
+        if (isReadingPage && colorMode === 'thumbnail' && !extractFromAvatar) {
+            debugLog('Reading page thumbnail mode enabled');
+            applyReadingPageThumbnailColor(theme, 'general');
+            return;
+        }
 
         if (extractFromAvatar) {
             debugLog('Avatar extraction enabled, applying avatar colors');
@@ -213,6 +223,120 @@
         const isLightColor = MonetAPI.isColorLight(defaultColor);
 
         applyMonetColorScheme(monetPalette, isLightColor, theme, pageType);
+    }
+
+    // Resolve relative cover URLs and optionally route through the configured
+    // CORS proxy so canvas analysis does not taint / fail in userscript managers.
+    function resolveCoverUrl(url) {
+        if (!url) return null;
+        if (/^https?:\/\//i.test(url)) return url;
+        if (url.indexOf('//') === 0) return window.location.protocol + url;
+        return window.location.origin + (url.charAt(0) === '/' ? '' : '/') + url;
+    }
+
+    function getProxyUrl(url) {
+        const useProxy = window.HMTConfig && window.HMTConfig.getUseProxy ?
+            window.HMTConfig.getUseProxy() : true;
+        if (!useProxy) return url;
+
+        const preferred = window.HMTConfig && window.HMTConfig.getPreferredProxy ?
+            window.HMTConfig.getPreferredProxy() : 'images.weserv.nl';
+        const servers = {
+            'images.weserv.nl': 'https://images.weserv.nl/?url=',
+            'allOrigins.nl': 'https://api.allorigins.win/raw?url=',
+            'cors-anywhere.herokuapp.com': 'https://cors-anywhere.herokuapp.com/',
+            'corsproxy.io': 'https://corsproxy.io/?key=990f3464&url='
+        };
+        const base = servers[preferred] || servers['images.weserv.nl'];
+        return base + encodeURIComponent(url);
+    }
+
+    function extractCoverUrl(element) {
+        if (!element) return null;
+        if (element.tagName && element.tagName.toLowerCase() === 'img') {
+            return element.src || element.getAttribute('data-src') || element.getAttribute('data-original');
+        }
+        const style = element.getAttribute('style') || (element.style && element.style.cssText) || '';
+        const match = style.match(/background-image\s*:\s*url\(['"]?(.*?)['"]?\)/i);
+        if (match && match[1]) return match[1];
+        const img = element.querySelector ? element.querySelector('img') : null;
+        if (img) return img.src || img.getAttribute('data-src') || img.getAttribute('data-original');
+        return null;
+    }
+
+    // Reading pages render chapters, not .series-cover. Fetch the info page and
+    // read its cover image instead (same approach the legacy color modules used).
+    function getReadingPageCoverUrl() {
+        const localCover = extractCoverUrl(document.querySelector('.series-cover .img-in-ratio'));
+        if (localCover) return Promise.resolve(resolveCoverUrl(localCover));
+
+        const match = window.location.pathname.match(/\/truyen\/([^/]+)/);
+        if (!match) return Promise.reject('Không tìm thấy story ID trong URL');
+
+        const infoUrl = window.location.origin + '/truyen/' + match[1];
+        debugLog('Đang lấy ảnh bìa từ trang truyện:', infoUrl);
+
+        return new Promise((resolve, reject) => {
+            GM_xmlhttpRequest({
+                method: 'GET',
+                url: infoUrl,
+                timeout: 15000,
+                onload: function(response) {
+                    if (response.status !== 200) {
+                        reject('Info page HTTP ' + response.status);
+                        return;
+                    }
+                    try {
+                        const doc = new DOMParser().parseFromString(response.responseText, 'text/html');
+                        const cover = doc.querySelector('.series-cover .img-in-ratio') ||
+                            doc.querySelector('.series-cover img');
+                        const url = extractCoverUrl(cover);
+                        if (url) resolve(resolveCoverUrl(url));
+                        else reject('Không tìm thấy URL ảnh bìa trên trang truyện');
+                    } catch (error) {
+                        reject('Lỗi parse trang truyện: ' + error);
+                    }
+                },
+                onerror: function(error) {
+                    reject('Lỗi mạng khi lấy trang truyện: ' + error);
+                },
+                ontimeout: function() {
+                    reject('Timeout khi lấy trang truyện');
+                }
+            });
+        });
+    }
+
+    function isNearWhite(color) {
+        if (!MonetAPI || !MonetAPI.hexToRgb || !isValidColor(color)) return false;
+        const rgb = MonetAPI.hexToRgb(color);
+        if (!rgb) return false;
+        return (rgb.r * 299 + rgb.g * 587 + rgb.b * 114) / 1000 > 245;
+    }
+
+    function applyReadingPageThumbnailColor(theme, pageType) {
+        getReadingPageCoverUrl()
+            .then(coverUrl => {
+                debugLog('Reading page cover URL:', coverUrl);
+                return analyzeImageColorTraditionalAccent(getProxyUrl(coverUrl));
+            })
+            .then(dominantColor => {
+                debugLog('Reading page dominant color:', dominantColor);
+                if (!isValidColor(dominantColor) || isNearWhite(dominantColor)) {
+                    debugLog('Màu thumbnail không hợp lệ/trắng, dùng màu cài đặt');
+                    applyConfigColorScheme(theme, pageType);
+                    addOverlay();
+                    return;
+                }
+                const palette = MonetAPI.generateMonetPalette(dominantColor);
+                applyMonetColorScheme(palette, MonetAPI.isColorLight(dominantColor), theme, pageType);
+                addOverlay();
+            })
+            .catch(error => {
+                debugLog('Lỗi lấy màu thumbnail cho trang đọc:', error);
+                applyConfigColorScheme(theme, pageType);
+                addOverlay();
+            });
     }
 
     // Apply thumbnail-based colors (for info pages)
@@ -406,6 +530,9 @@
 
         // Generate CSS based on theme and page type
         const css = generateColorCSS(themedPalette, effectiveTextColor, isLight, theme, pageType);
+
+        // Avoid stacking !important rules from earlier async color analyses.
+        document.querySelectorAll('style[data-hmt-theme-style]').forEach(style => style.remove());
 
         const style = GM_addStyle(css);
         if (style && typeof style.setAttribute === 'function') {
@@ -1007,7 +1134,11 @@
 
             const newMode = event.detail.mode;
             if (newMode === 'thumbnail') {
-                applyThumbnailColorScheme(currentTheme, 'general');
+                if (document.querySelector('.rd-basic_icon.row')) {
+                    applyReadingPageThumbnailColor(currentTheme, 'general');
+                } else {
+                    applyThumbnailColorScheme(currentTheme, 'general');
+                }
             } else {
                 applyConfigColorScheme(currentTheme, 'general');
             }
