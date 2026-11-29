@@ -288,9 +288,44 @@
 
     // Reading pages render chapters, not .series-cover. Fetch the info page and
     // read its cover image instead (same approach the legacy color modules used).
+    // Reading chapters often embed the scanned cover as a normal <img> with no
+    // .series-cover wrapper. Pick the largest meaningful image on the page.
+    function findLargestPageImage() {
+        const images = Array.prototype.slice.call(document.querySelectorAll('img'));
+        let best = null;
+        let bestArea = 0;
+
+        images.forEach(img => {
+            const rect = img.getBoundingClientRect ? img.getBoundingClientRect() : null;
+            const width = img.naturalWidth || parseInt(img.getAttribute('width'), 10) || (rect ? rect.width : 0);
+            const height = img.naturalHeight || parseInt(img.getAttribute('height'), 10) || (rect ? rect.height : 0);
+            const area = width * height;
+            if (width >= 180 && height >= 180 && area > bestArea) {
+                best = img;
+                bestArea = area;
+            }
+        });
+
+        if (DEBUG && images.length) {
+            debugLog('Ảnh trên trang đọc:', images.slice(0, 8).map(img => ({
+                src: img.src || img.getAttribute('data-src'),
+                w: img.naturalWidth,
+                h: img.naturalHeight
+            })));
+        }
+        return best;
+    }
+
     function getReadingPageCoverUrl() {
         const localCover = extractCoverUrl(findCoverElement(document));
         if (localCover) return Promise.resolve(resolveCoverUrl(localCover));
+
+        const pageImage = findLargestPageImage();
+        const pageImageUrl = pageImage && (pageImage.src || pageImage.getAttribute('data-src'));
+        if (pageImageUrl) {
+            debugLog('Dùng ảnh lớn nhất trên trang làm thumbnail:', pageImageUrl);
+            return Promise.resolve(resolveCoverUrl(pageImageUrl));
+        }
 
         const match = window.location.pathname.match(/\/truyen\/([^/]+)/);
         if (!match) return Promise.reject('Không tìm thấy story ID trong URL');
@@ -310,6 +345,31 @@
                     }
                     try {
                         const doc = new DOMParser().parseFromString(response.responseText, 'text/html');
+                        const chapterLink = doc.querySelector('a[href*="/chuong"]');
+                        if (DEBUG && chapterLink) {
+                            debugLog('Chương đầu tiên tìm được:', chapterLink.getAttribute('href'));
+                            const chapterUrl = resolveCoverUrl(chapterLink.getAttribute('href'));
+                            GM_xmlhttpRequest({
+                                method: 'GET',
+                                url: chapterUrl,
+                                timeout: 10000,
+                                onload: function(chapterResponse) {
+                                    if (chapterResponse.status !== 200) return;
+                                    try {
+                                        const chapterDoc = new DOMParser().parseFromString(chapterResponse.responseText, 'text/html');
+                                        debugLog('DOM trang chương:', {
+                                            rdToolbar: !!chapterDoc.querySelector('.rd-basic_icon'),
+                                            rdButton: !!chapterDoc.querySelector('.rd_sd-button_item'),
+                                            setInput: !!chapterDoc.querySelector('.set-input'),
+                                            imgCount: chapterDoc.querySelectorAll('img').length
+                                        });
+                                    } catch (e) {
+                                        debugLog('Không đọc được DOM trang chương:', e);
+                                    }
+                                }
+                            });
+                        }
+
                         const cover = findCoverElement(doc);
                         const url = extractCoverUrl(cover);
                         if (url) resolve(resolveCoverUrl(url));
