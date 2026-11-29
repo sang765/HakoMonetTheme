@@ -839,7 +839,7 @@
             #mainpart,
             #mainpart.at-index,
             .a6-ratio {
-                background-color: ${palette[1000]} !important;
+                background-color: ${theme === 'light' ? palette[800] : palette[1000]} !important;
             }
 
             .basic-section,
@@ -1178,7 +1178,7 @@
                 }
 
                 body:not(.mce-content-body) {
-                    background-color: ${palette[900]} !important;
+                    background-color: ${theme === 'light' ? palette[800] : palette[900]} !important;
                     color: ${palette[100]} !important;
                 }
 
