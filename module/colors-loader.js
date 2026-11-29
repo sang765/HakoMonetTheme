@@ -453,6 +453,62 @@
         return (rgb.r * 299 + rgb.g * 587 + rgb.b * 114) / 1000 > 245;
     }
 
+    // A pale cover (lots of white) yields a near-white accent, and a light
+    // palette built from it is indistinguishable from the plain page. Nudge
+    // saturation/lightness so the theme is actually visible.
+    function rgbToHsl(r, g, b) {
+        r /= 255; g /= 255; b /= 255;
+        const max = Math.max(r, g, b), min = Math.min(r, g, b);
+        const l = (max + min) / 2;
+        let h = 0, s = 0;
+        if (max !== min) {
+            const d = max - min;
+            s = l > 0.5 ? d / (2 - max - min) : d / (max + min);
+            if (max === r) h = (g - b) / d + (g < b ? 6 : 0);
+            else if (max === g) h = (b - r) / d + 2;
+            else h = (r - g) / d + 4;
+            h /= 6;
+        }
+        return { h, s, l };
+    }
+
+    function hslToRgb(h, s, l) {
+        if (s === 0) {
+            const v = Math.round(l * 255);
+            return { r: v, g: v, b: v };
+        }
+        const q = l < 0.5 ? l * (1 + s) : l + s - l * s;
+        const p = 2 * l - q;
+        const channel = t => {
+            if (t < 0) t += 1;
+            if (t > 1) t -= 1;
+            if (t < 1 / 6) return p + (q - p) * 6 * t;
+            if (t < 1 / 2) return q;
+            if (t < 2 / 3) return p + (q - p) * (2 / 3 - t) * 6;
+            return p;
+        };
+        return {
+            r: Math.round(channel(h + 1 / 3) * 255),
+            g: Math.round(channel(h) * 255),
+            b: Math.round(channel(h - 1 / 3) * 255)
+        };
+    }
+
+    function boostColorVibrance(color) {
+        if (!isValidColor(color) || !MonetAPI || !MonetAPI.hexToRgb) return color;
+        const rgb = MonetAPI.hexToRgb(color);
+        if (!rgb) return color;
+        const brightness = (rgb.r * 299 + rgb.g * 587 + rgb.b * 114) / 1000;
+        const hsl = rgbToHsl(rgb.r, rgb.g, rgb.b);
+        if (brightness > 200 || hsl.s < 0.28) {
+            const boosted = hslToRgb(hsl.h, Math.max(hsl.s, 0.32), Math.min(hsl.l, 0.55));
+            const hex = MonetAPI.rgbToHex(boosted.r, boosted.g, boosted.b);
+            debugLog('Accent quá nhạt, tăng bão hòa:', color, '->', hex);
+            return hex;
+        }
+        return color;
+    }
+
     // Some proxies return a blank/error image that still "loads" successfully.
     // Treat the analyzer's fallback tones as failures and retry the direct URL.
     function analyzeCoverColorWithFallback(coverUrl) {
@@ -484,8 +540,9 @@
                     addOverlay();
                     return;
                 }
-                const palette = MonetAPI.generateMonetPalette(dominantColor);
-                applyMonetColorScheme(palette, MonetAPI.isColorLight(dominantColor), theme, pageType);
+                const accent = boostColorVibrance(dominantColor);
+                const palette = MonetAPI.generateMonetPalette(accent);
+                applyMonetColorScheme(palette, MonetAPI.isColorLight(accent), theme, pageType);
                 addOverlay();
             })
             .catch(error => {
@@ -516,8 +573,9 @@
                     return;
                 }
 
-                const monetPalette = MonetAPI.generateMonetPalette(dominantColor);
-                const isLightColor = MonetAPI.isColorLight(dominantColor);
+                const accent = boostColorVibrance(dominantColor);
+                const monetPalette = MonetAPI.generateMonetPalette(accent);
+                const isLightColor = MonetAPI.isColorLight(accent);
 
                 applyMonetColorScheme(monetPalette, isLightColor, theme, pageType);
 
@@ -1665,7 +1723,8 @@
         detectPageType: detectPageType,
         detectTheme: detectTheme,
         applyColorsForPage: applyColorsForPage,
-        analyzeImageColorTraditionalAccent: analyzeImageColorTraditionalAccent
+        analyzeImageColorTraditionalAccent: analyzeImageColorTraditionalAccent,
+        boostColorVibrance: boostColorVibrance
     };
 
     debugLog('Colors Loader module loaded and ready');
